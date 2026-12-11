@@ -40,6 +40,13 @@ jobs:
           cp -r src/packages/explorer/public/. _site/
           # Addresses such as /address/0x… are routes of the page itself: an unknown path gets the same page.
           cp _site/index.html _site/404.html
+          # Pages listed in sitemap.xml (/blocks, /pools…) get their own copy, blocks.html and so on: GitHub Pages serves
+          # /blocks from it with status 200, so search engines index it. Through 404.html the page works in a browser,
+          # but Google sees "Not found (404)" and drops it. Each copy names its own address as canonical.
+          for r in $(grep -o '<loc>https://explorer\.quinvium\.com/[a-z0-9-]\+</loc>' _site/sitemap.xml | sed 's#.*\.com/##; s#</loc>##'); do
+            sed -e "s#\"https://explorer\.quinvium\.com/\">#\"https://explorer.quinvium.com/$r\">#g" _site/index.html > "_site/$r.html"
+            grep -q "rel=\"canonical\" href=\"https://explorer.quinvium.com/$r\"" "_site/$r.html" || { echo "canonical missing in $r.html"; exit 1; }
+          done
           echo explorer.quinvium.com > _site/CNAME
           echo "${{ steps.check.outputs.commit }}" > _site/source-commit.txt
           # Community nodes for an outage of our servers; refreshed at every deploy, and at least once an hour.
